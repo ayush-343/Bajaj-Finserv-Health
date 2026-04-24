@@ -10,23 +10,24 @@ import java.util.stream.Collectors;
  * Bajaj Finserv Health — JAVA Qualifier — SRM
  *
  * Flow:
- *  1. Poll the validator API 10 times (poll 0–9) with a 5-second delay between each.
- *  2. Collect all API responses.
- *  3. Deduplicate events using the composite key (roundId + participant).
- *  4. Aggregate scores per participant.
- *  5. Generate a leaderboard sorted by totalScore (descending).
- *  6. Compute the total score across all users.
- *  7. Submit the leaderboard once.
+ * 1. Poll the validator API 10 times (poll 0–9) with a 5-second delay between
+ * each.
+ * 2. Collect all API responses.
+ * 3. Deduplicate events using the composite key (roundId + participant).
+ * 4. Aggregate scores per participant.
+ * 5. Generate a leaderboard sorted by totalScore (descending).
+ * 6. Compute the total score across all users.
+ * 7. Submit the leaderboard once.
  */
 public class QuizLeaderboard {
 
-    // ─── Configuration ──────────────────────────────────────────────────────────
+    // Configuration
     private static final String REG_NO = "RA2311003011950";
     private static final String BASE_URL = "https://devapigw.vidalhealthtpa.com/srm-quiz-task";
     private static final int POLL_COUNT = 10;
     private static final int POLL_DELAY_MS = 5000; // 5 seconds between polls
 
-    // ─── Simple JSON Helpers (no external libraries) ────────────────────────────
+    // Simple JSON Helpers (no external libraries)
 
     /**
      * Perform an HTTP GET request and return the response body as a String.
@@ -94,26 +95,32 @@ public class QuizLeaderboard {
 
         // Find the "events" array
         int eventsStart = json.indexOf("\"events\"");
-        if (eventsStart == -1) return events;
+        if (eventsStart == -1)
+            return events;
 
         int arrayStart = json.indexOf('[', eventsStart);
-        if (arrayStart == -1) return events;
+        if (arrayStart == -1)
+            return events;
 
         // Find matching closing bracket
         int arrayEnd = findMatchingBracket(json, arrayStart);
-        if (arrayEnd == -1) return events;
+        if (arrayEnd == -1)
+            return events;
 
         String arrayStr = json.substring(arrayStart + 1, arrayEnd).trim();
-        if (arrayStr.isEmpty()) return events;
+        if (arrayStr.isEmpty())
+            return events;
 
         // Parse individual event objects
         int pos = 0;
         while (pos < arrayStr.length()) {
             int objStart = arrayStr.indexOf('{', pos);
-            if (objStart == -1) break;
+            if (objStart == -1)
+                break;
 
             int objEnd = arrayStr.indexOf('}', objStart);
-            if (objEnd == -1) break;
+            if (objEnd == -1)
+                break;
 
             String objStr = arrayStr.substring(objStart + 1, objEnd);
             Map<String, Object> event = parseSimpleJsonObject(objStr);
@@ -134,10 +141,12 @@ public class QuizLeaderboard {
         int depth = 0;
         for (int i = openPos; i < json.length(); i++) {
             char c = json.charAt(i);
-            if (c == '[') depth++;
+            if (c == '[')
+                depth++;
             else if (c == ']') {
                 depth--;
-                if (depth == 0) return i;
+                if (depth == 0)
+                    return i;
             }
         }
         return -1;
@@ -153,7 +162,8 @@ public class QuizLeaderboard {
 
         for (String pair : pairs) {
             String[] kv = pair.split(":", 2);
-            if (kv.length != 2) continue;
+            if (kv.length != 2)
+                continue;
 
             String key = kv[0].trim().replace("\"", "");
             String value = kv[1].trim();
@@ -179,9 +189,11 @@ public class QuizLeaderboard {
      */
     private static int parsePollIndex(String json) {
         int idx = json.indexOf("\"pollIndex\"");
-        if (idx == -1) return -1;
+        if (idx == -1)
+            return -1;
         int colonIdx = json.indexOf(':', idx);
-        if (colonIdx == -1) return -1;
+        if (colonIdx == -1)
+            return -1;
 
         StringBuilder num = new StringBuilder();
         for (int i = colonIdx + 1; i < json.length(); i++) {
@@ -204,16 +216,17 @@ public class QuizLeaderboard {
 
         for (int i = 0; i < leaderboard.size(); i++) {
             Map.Entry<String, Integer> entry = leaderboard.get(i);
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append("{\"participant\":\"").append(entry.getKey())
-              .append("\",\"totalScore\":").append(entry.getValue()).append("}");
+                    .append("\",\"totalScore\":").append(entry.getValue()).append("}");
         }
 
         sb.append("]}");
         return sb.toString();
     }
 
-    // ─── Main Logic ─────────────────────────────────────────────────────────────
+    // Main Logic
 
     public static void main(String[] args) throws Exception {
         System.out.println("═══════════════════════════════════════════════════════════");
@@ -222,7 +235,7 @@ public class QuizLeaderboard {
         System.out.println("═══════════════════════════════════════════════════════════");
         System.out.println();
 
-        // ── Step 1 & 2: Poll the API 10 times and collect all events ────────────
+        // Step 1 & 2: Poll the API 10 times and collect all events
         List<Map<String, Object>> allEvents = new ArrayList<>();
 
         for (int poll = 0; poll < POLL_COUNT; poll++) {
@@ -233,7 +246,8 @@ public class QuizLeaderboard {
                 String response = httpGet(url);
                 int pollIndex = parsePollIndex(response);
                 List<Map<String, Object>> events = parseEvents(response);
-                System.out.println("[Poll " + poll + "] Received " + events.size() + " events (pollIndex: " + pollIndex + ")");
+                System.out.println(
+                        "[Poll " + poll + "] Received " + events.size() + " events (pollIndex: " + pollIndex + ")");
                 allEvents.addAll(events);
             } catch (Exception e) {
                 System.err.println("[Poll " + poll + "] Error: " + e.getMessage());
@@ -251,7 +265,7 @@ public class QuizLeaderboard {
         System.out.println("── Total raw events collected: " + allEvents.size() + " ──");
         System.out.println();
 
-        // ── Step 3: Deduplicate using (roundId + participant) ───────────────────
+        // Step 3: Deduplicate using (roundId + participant)
         Set<String> seen = new HashSet<>();
         List<Map<String, Object>> uniqueEvents = new ArrayList<>();
 
@@ -265,7 +279,7 @@ public class QuizLeaderboard {
         System.out.println("── Unique events after deduplication: " + uniqueEvents.size() + " ──");
         System.out.println();
 
-        // ── Step 4: Aggregate scores per participant ────────────────────────────
+        // Step 4: Aggregate scores per participant
         Map<String, Integer> scoreMap = new LinkedHashMap<>();
 
         for (Map<String, Object> event : uniqueEvents) {
@@ -274,12 +288,12 @@ public class QuizLeaderboard {
             scoreMap.merge(participant, score, Integer::sum);
         }
 
-        // ── Step 5: Generate leaderboard sorted by totalScore (descending) ──────
+        // Step 5: Generate leaderboard sorted by totalScore (descending)
         List<Map.Entry<String, Integer>> leaderboard = scoreMap.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
                 .collect(Collectors.toList());
 
-        // ── Step 6: Compute total score across all users ────────────────────────
+        // Step 6: Compute total score across all users
         int totalScore = leaderboard.stream().mapToInt(Map.Entry::getValue).sum();
 
         System.out.println("── Leaderboard ──");
@@ -295,7 +309,7 @@ public class QuizLeaderboard {
         System.out.println("  Total Score (all users): " + totalScore);
         System.out.println();
 
-        // ── Step 7: Submit leaderboard ──────────────────────────────────────────
+        // Step 7: Submit leaderboard
         String submitUrl = BASE_URL + "/quiz/submit";
         String submitBody = buildSubmitJson(REG_NO, leaderboard);
 
