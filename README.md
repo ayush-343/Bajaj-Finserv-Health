@@ -1,6 +1,8 @@
 # Quiz Leaderboard System
 
-A Node.js application that consumes quiz API responses, deduplicates data, aggregates scores, and generates a correct leaderboard.
+**Bajaj Finserv Health — JAVA Qualifier — SRM**
+
+A Java application that consumes quiz API responses from a validator, deduplicates data, aggregates scores, generates a leaderboard, and submits the result.
 
 ## Problem Statement
 
@@ -23,13 +25,11 @@ This application simulates a real-world backend integration problem where:
 
 ### Deduplication Strategy
 
-In distributed systems, the same event can be delivered multiple times. This application handles it by:
+In distributed systems, the same event can be delivered multiple times. This application handles it using a `HashSet` to track composite keys:
 
 ```
 Key = roundId + "|" + participant
 ```
-
-A `Set` tracks all seen keys. If an event's key has already been seen, it is skipped.
 
 | Scenario | Action |
 |----------|--------|
@@ -41,48 +41,42 @@ A `Set` tracks all seen keys. If an event's key has already been seen, it is ski
 
 ### Prerequisites
 
-- **Node.js** (v14 or higher)
+- **Java JDK 11+** (tested with OpenJDK 23)
 
-### Installation
+### Clone
 
 ```bash
-git clone https://github.com/your-username/your-repo.git
-cd your-repo
+git clone https://github.com/your-username/bajaj-quiz-leaderboard.git
+cd bajaj-quiz-leaderboard
 ```
 
-No external dependencies are required — the application uses only Node.js built-in modules (`https`).
+### Compile & Run
+
+```bash
+javac QuizLeaderboard.java
+java QuizLeaderboard
+```
+
+No external dependencies or build tools required — uses only JDK built-in classes (`java.net.HttpURLConnection`, `java.util.*`).
 
 ### Configuration
 
-Set your registration number by editing the `REG_NO` constant in `index.js`, or pass it as an environment variable:
+To change the registration number, edit the `REG_NO` constant in `QuizLeaderboard.java` (line 24):
 
-```bash
-export REG_NO="YOUR_REG_NO"
+```java
+private static final String REG_NO = "RA2311003011950";
 ```
-
-### Run
-
-```bash
-npm start
-# or
-node index.js
-```
-
-The application will:
-1. Poll the API 10 times (takes ~45 seconds due to mandatory delays)
-2. Display the deduplicated leaderboard in a formatted table
-3. Submit the result and show whether it was correct
 
 ### Sample Output
 
 ```
 ═══════════════════════════════════════════════════════════
-  Quiz Leaderboard System
-  Registration No: RA2211003010789
+  Quiz Leaderboard System (Java)
+  Registration No: RA2311003011950
 ═══════════════════════════════════════════════════════════
 
 [Poll 0] Fetching...
-[Poll 0] Received 5 events (setId: SET_1)
+[Poll 0] Received 2 events (pollIndex: 0)
   ⏳ Waiting 5s before next poll...
 
 ...
@@ -91,44 +85,43 @@ The application will:
 ┌──────┬────────────────────┬────────────┐
 │ Rank │ Participant        │ Score      │
 ├──────┼────────────────────┼────────────┤
-│    1 │ Alice              │        100 │
-│    2 │ Bob                │         80 │
+│    1 │ Bob                │        295 │
+│    2 │ Alice              │        280 │
+│    3 │ Charlie            │        260 │
 └──────┴────────────────────┴────────────┘
 
-  Total Score (all users): 180
+  Total Score (all users): 835
 
 ── Submitting leaderboard... ──
-── Submission Response ──
-{
-  "isCorrect": true,
-  "message": "Correct!"
-}
 
-✅ SUCCESS — Leaderboard is correct!
+── Submission Response ──
+{"regNo":"RA2311003011950","totalPollsMade":10,"submittedTotal":835,"attemptCount":1}
+
+📋 Submission recorded successfully.
 ```
 
 ## API Details
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/quiz/messages` | GET | Fetch quiz events for a poll index |
+| `/quiz/messages?regNo=<REG_NO>&poll=<0-9>` | GET | Fetch quiz events for a poll index |
 | `/quiz/submit` | POST | Submit the final leaderboard |
 
 **Base URL:** `https://devapigw.vidalhealthtpa.com/srm-quiz-task`
 
 ## Tech Stack
 
-- **Runtime:** Node.js
-- **HTTP:** Native `https` module (zero dependencies)
-- **Language:** JavaScript (CommonJS)
+- **Language:** Java
+- **HTTP:** `java.net.HttpURLConnection` (zero external dependencies)
+- **JSON Parsing:** Custom lightweight parser (no Jackson/Gson needed)
 
 ## Project Structure
 
 ```
 .
-├── index.js        # Main application logic
-├── package.json    # Project metadata and scripts
-└── README.md       # This file
+├── QuizLeaderboard.java   # Main application logic (single file)
+├── README.md              # This file
+└── .gitignore             # Git ignore rules
 ```
 
 ## License
